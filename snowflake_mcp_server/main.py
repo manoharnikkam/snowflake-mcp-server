@@ -405,7 +405,11 @@ async def handle_execute_query(
         # Validate that the query is read-only
         try:
             parsed_statements = sqlglot.parse(query, dialect="snowflake")
-            read_only_types = {"select", "show", "describe", "explain", "with"}
+            # "use" is included to allow USE ROLE, USE DATABASE, USE SCHEMA.
+            # These are session-control statements, not data modifications.
+            # USE ROLE is safe: Snowflake only permits switching to roles already
+            # granted to the current user — no privilege escalation is possible.
+            read_only_types = {"select", "show", "describe", "explain", "with", "use"}
 
             if not parsed_statements:
                 raise ParseError("Error: Could not parse SQL query")

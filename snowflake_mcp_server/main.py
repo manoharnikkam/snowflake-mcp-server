@@ -405,7 +405,7 @@ async def handle_execute_query(
         # Validate that the query is read-only
         try:
             parsed_statements = sqlglot.parse(query, dialect="snowflake")
-            read_only_types = {"select", "show", "describe", "explain", "with"}
+            read_only_types = {"select", "show", "describe", "explain", "with", "use"}
 
             if not parsed_statements:
                 raise ParseError("Error: Could not parse SQL query")
@@ -425,7 +425,7 @@ async def handle_execute_query(
             return [
                 mcp_types.TextContent(
                     type="text",
-                    text=f"Error: Only SELECT/SHOW/DESCRIBE/EXPLAIN/WITH queries are allowed for security reasons. {str(e)}",
+                    text=f"Error: Only SELECT/SHOW/DESCRIBE/EXPLAIN/WITH/USE queries are allowed for security reasons. {str(e)}",
                 )
             ]
 
@@ -446,8 +446,9 @@ async def handle_execute_query(
         context_cursor.close()
 
         # Ensure the query has a LIMIT clause to prevent large result sets
-        # Parse the query to check if it already has a LIMIT
-        if "LIMIT " not in query.upper():
+        # USE statements (USE ROLE/DATABASE/SCHEMA) have no result set — skip LIMIT
+        first_token = query.strip().split()[0].lower() if query.strip() else ""
+        if first_token != "use" and "LIMIT " not in query.upper():
             # Remove any trailing semicolon before adding the LIMIT clause
             query = query.rstrip().rstrip(";")
             query = f"{query} LIMIT {limit_rows};"
